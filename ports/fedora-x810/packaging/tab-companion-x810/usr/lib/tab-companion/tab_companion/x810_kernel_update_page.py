@@ -13,7 +13,7 @@ from .i18n import _
 from .updates import UpdateError
 from .x810_fallbacks import list_snapshot_candidates
 from .x810_kernel_update import (
-    DEFAULT_REPOSITORY,
+    configured_repository,
     download_x810_release,
     fetch_latest_x810_release,
     load_installed_x810_release,
@@ -155,7 +155,7 @@ class X810KernelUpdateSection(Adw.PreferencesGroup):
 
         def work():
             try:
-                release = fetch_latest_x810_release(DEFAULT_REPOSITORY)
+                release = fetch_latest_x810_release(configured_repository())
                 result = (release, None)
             except Exception as error:
                 result = (None, str(error))

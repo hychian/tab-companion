@@ -155,10 +155,37 @@ def save_backup_folder(folder: str) -> int:
 
 
 def _safe_repo(repository: str) -> tuple[str, str]:
+    """Accept the upstream x810-fedroid repository or a fork of the same name."""
     owner, name = _github_repo(repository)
-    if (owner.lower(), name.lower()) != ("iamslightlywind", PROJECT):
+    if name.lower() != PROJECT:
         raise UpdateError("X810 kernel updates must come from the configured x810-fedroid repository")
     return owner, name
+
+
+def configured_repository(config=None, record=None) -> str:
+    """Return the repository kernel updates follow: the Linux port's own source.
+
+    The port section's saved "Build repository" wins, then the installed
+    port record's repo_url, then upstream. Only an x810-fedroid repository
+    (upstream or a fork) is accepted, so a typo cannot redirect boot images.
+    """
+    from .updates import UpdateConfig, get_port_record
+
+    if config is None:
+        config = UpdateConfig()
+    if record is None:
+        record = get_port_record()
+    candidates = (config.values.get("port_repo"), record.get("repo_url"))
+    for candidate in candidates:
+        if not isinstance(candidate, str) or not candidate.strip():
+            continue
+        candidate = candidate.strip().rstrip("/")
+        try:
+            _safe_repo(candidate)
+        except UpdateError:
+            continue
+        return candidate
+    return DEFAULT_REPOSITORY
 
 
 def _asset_records(manifest: dict, release: dict, owner: str, repository: str) -> dict[str, ReleaseAsset]:

@@ -156,6 +156,27 @@ class X810ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(UpdateError, "configured x810-fedroid"):
             update.fetch_latest_x810_release("https://github.com/example/not-x810")
 
+    def test_accepts_x810_fedroid_fork(self):
+        self.assertEqual(update._safe_repo("https://github.com/someone/x810-fedroid"),
+                         ("someone", "x810-fedroid"))
+
+    def test_configured_repository_follows_port_source(self):
+        class Config:
+            def __init__(self, values):
+                self.values = values
+
+        fork = "https://github.com/someone/x810-fedroid"
+        record = {"repo_url": "https://github.com/iamSlightlyWind/x810-fedroid"}
+        # Saved port "Build repository" wins over the installed record.
+        self.assertEqual(update.configured_repository(Config({"port_repo": fork + "/"}), record), fork)
+        # The installed port record is next.
+        self.assertEqual(update.configured_repository(Config({}), {"repo_url": fork}), fork)
+        # A non-x810-fedroid repository is ignored, not used for boot images.
+        self.assertEqual(
+            update.configured_repository(Config({"port_repo": "https://github.com/example/other"}), {}),
+            update.DEFAULT_REPOSITORY)
+        self.assertEqual(update.configured_repository(Config({}), {}), update.DEFAULT_REPOSITORY)
+
     def test_fallback_folder_persists_and_rejects_changed_mount_identity(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
