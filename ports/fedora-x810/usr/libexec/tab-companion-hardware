@@ -24,7 +24,8 @@ BUS_NAME = "io.github.agcarbajo.TabCompanion.Hardware"
 OBJECT_PATH = "/io/github/agcarbajo/TabCompanion/Hardware"
 INTERFACE = BUS_NAME
 KEYBOARD_PREFIX = "Book Cover Keyboard"
-PEN_NAME = "Wacom EMR Digitizer"
+# SM-X910 W90xx driver name, then the SM-X810 WEZ01 driver name.
+PEN_NAMES = ("Wacom EMR Digitizer", "Wacom WEZ01 S Pen")
 BLUEZ = "org.bluez"
 BLUEZ_ADAPTER = "org.bluez.Adapter1"
 BLUEZ_DEVICE = "org.bluez.Device1"
@@ -1138,7 +1139,7 @@ class HardwareService:
     @staticmethod
     def _find_pen_event():
         for path in glob("/sys/class/input/event*"):
-            if read_text(Path(path) / "device/name") == PEN_NAME:
+            if read_text(Path(path) / "device/name") in PEN_NAMES:
                 return "/dev/input/" + Path(path).name
         return None
 
