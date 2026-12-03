@@ -56,6 +56,21 @@ class LegacyReleaseAssetsTests(unittest.TestCase):
             tag=f"tab-companion-build-{self.identity['run_id']}", **self.identity,
         )
 
+    def test_fork_publishes_with_its_own_urls_and_other_projects_are_rejected(self):
+        index = BUILDER.create_release_assets(
+            self.root, self.output, repo="someone/tab-companion",
+            tag=f"tab-companion-build-{self.identity['run_id']}", **self.identity,
+        )
+        for asset in index["assets"]:
+            self.assertTrue(asset["url"].startswith(
+                "https://github.com/someone/tab-companion/releases/download/"))
+        for repo in ("someone/other", "someone/tab-companion/x", "../tab-companion", ""):
+            with self.assertRaisesRegex(ValueError, "Unexpected release repository"):
+                BUILDER.create_release_assets(
+                    self.root, self.output, repo=repo,
+                    tag=f"tab-companion-build-{self.identity['run_id']}", **self.identity,
+                )
+
     def test_builds_legacy_index_and_standalone_packages_for_old_installs(self):
         index = self.build()
         self.assertEqual(index["version"], "1.4.2.9")

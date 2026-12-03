@@ -83,7 +83,8 @@ def _manifest_for(root, kind, identity):
 
 
 def create_release_assets(root, output, *, repo, tag, run_id, run_number, commit, branch):
-    if repo != "iamSlightlyWind/tab-companion":
+    # Any owner's tab-companion (upstream or a fork) may publish its own builds.
+    if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,39}/tab-companion", repo):
         raise ValueError("Unexpected release repository")
     if tag != f"tab-companion-build-{run_id}":
         raise ValueError("Release tag must identify this workflow run")
