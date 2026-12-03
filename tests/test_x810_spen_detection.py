@@ -48,6 +48,13 @@ class X810SPenDetectionTests(unittest.TestCase):
             self.assertEqual(daemon._find_wacom(), i2c)
             self.assertEqual(daemon._find_pen_event(), "/dev/input/event7")
 
+    def test_pen_page_does_not_call_an_undetected_pen_not_inserted(self):
+        for window in (ROOT / "src/tab_companion/window.py",
+                       ROOT / "ports/fedora-x810/usr/lib/tab-companion/tab_companion/window.py"):
+            source = window.read_text(encoding="utf-8")
+            self.assertIn('"unavailable": _("Hardware service unavailable"),', source, window)
+            self.assertNotIn('_("Inserted") if state.pen_state == "docked" else _("Not inserted")', source)
+
 
 if __name__ == "__main__":
     unittest.main()

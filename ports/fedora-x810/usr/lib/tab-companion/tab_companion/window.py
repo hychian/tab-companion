@@ -1043,7 +1043,11 @@ class CompanionWindow(Adw.ApplicationWindow):
             and self.settings.get_boolean("spen-remote-enabled")
         )
         if not remote_enabled:
-            status = _("Inserted") if state.pen_state == "docked" else _("Not inserted")
+            status = {
+                "docked": _("Inserted"),
+                # No digitizer dock interface: an older kernel, not an absent pen.
+                "unavailable": _("Hardware service unavailable"),
+            }.get(state.pen_state, _("Not inserted"))
         else:
             pointer = self.settings.get_string("spen-remote-mode") == "pointer"
             status = {
