@@ -27,14 +27,23 @@ def main():
     if not branch or len(branch) > 255 or any(ord(ch) < 32 for ch in branch):
         raise SystemExit("APP_BUILD_BRANCH is invalid")
 
+    # The repository that built this package, so a fork's build keeps
+    # updating from that fork unless the user picks another source.
+    repository = os.environ.get("APP_BUILD_REPOSITORY", "")
+    if repository and not re.fullmatch(r"https://github\.com/[A-Za-z0-9-]{1,39}/tab-companion", repository):
+        raise SystemExit("APP_BUILD_REPOSITORY must be https://github.com/OWNER/tab-companion")
+
     destination = root / "usr/share/tab-companion/app-build.json"
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps({
+    record = {
         "run_id": run_id,
         "run_number": run_number,
         "head_sha": commit,
         "branch": branch,
-    }, indent=2) + "\n", encoding="utf-8")
+    }
+    if repository:
+        record["repository"] = repository
+    destination.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {destination}")
 
 

@@ -202,6 +202,25 @@ def host_target():
     }
 
 
+def default_app_repo(info=None):
+    """The repository that built the installed app, else the upstream one.
+
+    Only a github.com repository named tab-companion is accepted, so a
+    malformed record cannot point the updater at another project.
+    """
+    if info is None:
+        info = installed_build_info()
+    repository = info.get("repository") if isinstance(info, dict) else None
+    if isinstance(repository, str):
+        try:
+            owner, repo = _github_repo(repository)
+        except UpdateError:
+            return APP_REPO
+        if repo == "tab-companion":
+            return f"https://github.com/{owner}/{repo}"
+    return APP_REPO
+
+
 def installed_build_info(path="/usr/share/tab-companion/app-build.json"):
     """Read bounded, regular, non-symlink build metadata; return {} if unavailable."""
     flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)

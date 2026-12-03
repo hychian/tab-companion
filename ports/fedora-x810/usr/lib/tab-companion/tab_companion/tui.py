@@ -17,7 +17,7 @@ from .admin_auth import (
 from .platform_backend import backend_for_manager, detect_backend
 from .updates import (
     APP_PROJECT,
-    APP_REPO,
+    default_app_repo,
     UpdateConfig,
     UpdateError,
     asset_supported_by_manager,
@@ -79,7 +79,7 @@ def _run_package_channel(key: str, *, input_fn=input, output_fn=print):
     target = host_target()
     config = UpdateConfig()
     if key == "app":
-        project, repo = APP_PROJECT, config.get("app_repo", APP_REPO)
+        project, repo = APP_PROJECT, config.get("app_repo", default_app_repo())
         workflow, branch = "build-updates.yml", "main"
         artifact = backend.app_artifact or ""
         public, tag_prefix = True, "tab-companion-build"

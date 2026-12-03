@@ -14,7 +14,7 @@ from .i18n import _
 from .platform_backend import detect_backend
 from .updates import (
     APP_PROJECT,
-    APP_REPO,
+    default_app_repo,
     UpdateConfig,
     UpdateError,
     asset_supported_by_manager,
@@ -64,7 +64,7 @@ class UpdatesPage(Adw.PreferencesPage):
             key="app",
             title=_("Tab Companion"),
             project=APP_PROJECT,
-            default_repo=APP_REPO,
+            default_repo=default_app_repo(),
             workflow_file="build-updates.yml",
             branch="main",
             artifact_name=self.backend.app_artifact or "tab-companion-fedora",

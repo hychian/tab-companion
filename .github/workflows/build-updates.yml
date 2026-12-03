@@ -42,6 +42,7 @@ jobs:
       APP_BUILD_RUN_NUMBER: ${{ github.run_number }}
       APP_BUILD_HEAD_SHA: ${{ github.sha }}
       APP_BUILD_BRANCH: ${{ github.ref_name }}
+      APP_BUILD_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - name: Check out the workflow commit
         uses: actions/checkout@v6
@@ -87,6 +88,7 @@ jobs:
       APP_BUILD_RUN_NUMBER: ${{ github.run_number }}
       APP_BUILD_HEAD_SHA: ${{ github.sha }}
       APP_BUILD_BRANCH: ${{ github.ref_name }}
+      APP_BUILD_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - name: Check out the workflow commit
         uses: actions/checkout@v6
@@ -126,6 +128,7 @@ jobs:
             -e APP_BUILD_RUN_NUMBER="$APP_BUILD_RUN_NUMBER" \
             -e APP_BUILD_HEAD_SHA="$APP_BUILD_HEAD_SHA" \
             -e APP_BUILD_BRANCH="$APP_BUILD_BRANCH" \
+            -e APP_BUILD_REPOSITORY="$APP_BUILD_REPOSITORY" \
             fedora:44 bash -euc '
               dnf -y --setopt=keepcache=True install rpm-build tar findutils python3 coreutils
               tools/build-fedora-rpm.sh
@@ -153,6 +156,7 @@ jobs:
       APP_BUILD_RUN_NUMBER: ${{ github.run_number }}
       APP_BUILD_HEAD_SHA: ${{ github.sha }}
       APP_BUILD_BRANCH: ${{ github.ref_name }}
+      APP_BUILD_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - name: Check out the workflow commit
         uses: actions/checkout@v6
