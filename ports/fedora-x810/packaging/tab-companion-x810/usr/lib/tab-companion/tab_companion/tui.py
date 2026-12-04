@@ -29,6 +29,7 @@ from .updates import (
 )
 from .x810_fallbacks import list_snapshots
 from .x810_kernel_update import (
+    configured_channel,
     configured_repository,
     download_x810_release,
     fetch_latest_x810_release,
@@ -161,7 +162,7 @@ def _run_kernel_update(*, input_fn=input, output_fn=print):
         output_fn("Cancelled; no update started.")
         return
     folder, device = folder_info
-    release = fetch_latest_x810_release(configured_repository())
+    release = fetch_latest_x810_release(configured_repository(), configured_channel())
     output_fn(f"Latest X810 build: {release.build_number} · kernel.rpm and four boot images")
     if not _ask_confirm(
         f"This asks polkit for admin authentication, snapshots the present boot set under {folder}/"

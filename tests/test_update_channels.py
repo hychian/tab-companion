@@ -160,5 +160,22 @@ class ChannelConfigTests(unittest.TestCase):
         self.assertEqual(kernel.CHANNELS, ("stable", "testing"))
 
 
+class ChannelUiContractTests(unittest.TestCase):
+    src = Path(__file__).resolve().parents[1] / "src/tab_companion"
+
+    def test_updates_page_has_channel_selector(self):
+        page = (self.src / "updates_page.py").read_text()
+        for needle in ("Adw.ComboRow", '_("Update channel")', '_("Stable")', '_("Testing")',
+                       "set_channel(", "configured_channel("):
+            self.assertIn(needle, page)
+        call = page[page.index("build = fetch_latest_build("):]
+        self.assertIn("channel=", call[:call.index(")\n")])
+
+    def test_kernel_page_and_tui_follow_the_channel(self):
+        for name in ("x810_kernel_update_page.py", "tui.py"):
+            text = (self.src / name).read_text()
+            self.assertIn("fetch_latest_x810_release(configured_repository(), configured_channel())", text)
+
+
 if __name__ == "__main__":
     unittest.main()

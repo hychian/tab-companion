@@ -25,6 +25,7 @@ from .updates import (
     installed_build_info,
     installed_port_version,
 )
+from .x810_kernel_update import CHANNELS, configured_channel
 
 INSTALL_HELPER = "/usr/libexec/tab-companion-install-package"
 
@@ -49,6 +50,7 @@ class UpdatesPage(Adw.PreferencesPage):
         self.backend = detect_backend()
         self.manager = self.backend.package_manager
         self.sources = {}
+        self.x810_channel = False
         # Keep these secondary actions visually compact without shrinking
         # the surrounding preference rows or changing their labels.
         self._button_css = Gtk.CssProvider()
@@ -76,6 +78,9 @@ class UpdatesPage(Adw.PreferencesPage):
         )
         has_port_updater = self.backend.has_port_update(self.record)
         has_x810_kernel_updater = self.backend.has_kernel_update(self.target, self.record)
+        if has_port_updater and has_x810_kernel_updater:
+            self.x810_channel = True
+            self._build_channel_selector()
         if has_port_updater:
             port_id = self.record.get("port_id") or ""
             port_repo = self.record.get("repo_url") or ""
@@ -158,6 +163,34 @@ class UpdatesPage(Adw.PreferencesPage):
         install.connect("clicked", self._confirm_install, key)
         repo_entry.connect("activate", self._check, key)
 
+    def _build_channel_selector(self):
+        group = Adw.PreferencesGroup(title=_("Update channel"))
+        self.add(group)
+        labels = Gtk.StringList.new([_("Stable"), _("Testing")])
+        row = Adw.ComboRow(
+            title=_("Update channel"),
+            subtitle=_("Stable builds were checked on a tablet; Testing gets every new build first"),
+            model=labels,
+        )
+        row.set_selected(CHANNELS.index(configured_channel(self.config)))
+        row.connect("notify::selected", self._channel_changed)
+        group.add(row)
+
+    def _channel_changed(self, row, _param):
+        index = row.get_selected()
+        if not 0 <= index < len(CHANNELS):
+            return
+        try:
+            self.config.set_channel(CHANNELS[index])
+        except (OSError, UpdateError) as exc:
+            self._set_status("port", _("Couldn't save the update channel."), str(exc), "dialog-warning-symbolic")
+            return
+        state = self.sources.get("port")
+        if state:
+            state["build"] = None
+            state["install"].set_sensitive(False)
+            self._set_status("port", _("Not checked"))
+
     def _set_status(self, key, message, detail=None, icon="software-update-available-symbolic"):
         state = self.sources.get(key)
         if not state:
@@ -199,6 +232,7 @@ class UpdatesPage(Adw.PreferencesPage):
                     artifact_name=state["artifact_name"],
                     public_release=state["public_release"],
                     release_tag_prefix=state["release_tag_prefix"],
+                    channel=configured_channel(self.config) if key == "port" and self.x810_channel else None,
                 )
                 asset = build.asset
                 if not asset_supported_by_manager(asset, self.manager):
