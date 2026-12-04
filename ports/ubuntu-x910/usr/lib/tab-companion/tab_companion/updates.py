@@ -374,6 +374,57 @@ def _latest_successful_run(owner, repo, workflow_file, branch):
     return max(runs, key=lambda run: (run["run_number"], run.get("run_attempt", 1), run["id"]))
 
 
+CHANNELS = ("stable", "testing")
+
+
+def select_channel_release(owner, repo, tag_pattern, channel, api_json=None):
+    """Return the release a channel follows.
+
+    stable: GitHub's latest release (the build promoted after on-device checks).
+    testing: the newest published release whose tag matches, pre-release or not.
+    """
+    if channel not in CHANNELS:
+        raise UpdateError(f"Unknown update channel: {channel!r}")
+    api_json = api_json or _api_json
+    base = f"{_API_BASE}/repos/{urllib.parse.quote(owner, safe='')}/{urllib.parse.quote(repo, safe='')}"
+    if channel == "stable":
+        try:
+            release = api_json(f"{base}/releases/latest", label="latest stable release")
+        except UpdateError as exc:
+            if "404" in str(exc):
+                raise UpdateError("No stable release has been published yet; "
+                                  "switch the update channel to Testing") from exc
+            raise
+        if (not isinstance(release, dict) or release.get("draft") is not False
+                or release.get("prerelease") is not False
+                or not isinstance(release.get("tag_name"), str)
+                or not tag_pattern.fullmatch(release["tag_name"])):
+            raise UpdateError("GitHub's latest release is not a stable build of this project")
+        return release
+    releases = api_json(f"{base}/releases?per_page=30", label="release list")
+    if not isinstance(releases, list):
+        raise UpdateError("GitHub returned an invalid release list")
+    candidates = [r for r in releases
+                  if isinstance(r, dict) and r.get("draft") is False
+                  and isinstance(r.get("tag_name"), str) and tag_pattern.fullmatch(r["tag_name"])
+                  and isinstance(r.get("published_at"), str)]
+    if not candidates:
+        raise UpdateError("No testing build has been published yet")
+    return max(candidates, key=lambda r: r["published_at"])
+
+
+def _run_for_channel_release(owner, repo, release_tag_prefix, channel, workflow_file, branch):
+    pattern = re.compile(re.escape(release_tag_prefix) + r"-([1-9][0-9]{0,19})")
+    release = select_channel_release(owner, repo, pattern, channel)
+    run_id = int(pattern.fullmatch(release["tag_name"]).group(1))
+    url = (f"{_API_BASE}/repos/{urllib.parse.quote(owner, safe='')}/"
+           f"{urllib.parse.quote(repo, safe='')}/actions/runs/{run_id}")
+    run = _api_json(url, label="workflow run")
+    if not _validate_run(run, branch=branch, workflow_file=workflow_file) or run["id"] != run_id:
+        raise UpdateError(f"Release {release['tag_name']} is not a successful push build of {branch}")
+    return run
+
+
 def _artifact_for_run(owner, repo, run_id, artifact_name):
     url = (f"{_API_BASE}/repos/{urllib.parse.quote(owner, safe='')}/"
            f"{urllib.parse.quote(repo, safe='')}/actions/runs/{run_id}/artifacts?per_page=100")
@@ -463,13 +514,15 @@ def _download_action_artifact(url, expected_size, *, run_id, artifact_id, cache)
 
 
 def _release_asset_for_run(owner, repo, run_id, artifact_name, release_tag_prefix,
-                           expected_project=None):
+                           expected_project=None, allow_prerelease=False):
     tag = f"{release_tag_prefix}-{run_id}"
     url = (f"{_API_BASE}/repos/{urllib.parse.quote(owner, safe='')}/"
            f"{urllib.parse.quote(repo, safe='')}/releases/tags/{urllib.parse.quote(tag, safe='')}")
     release = _api_json(url, label="public build release")
     if (not isinstance(release, dict) or release.get("tag_name") != tag
-            or release.get("draft") is not False or release.get("prerelease") is not False
+            or release.get("draft") is not False
+            or (release.get("prerelease") is not False
+                and not (allow_prerelease and release.get("prerelease") is True))
             or not isinstance(release.get("assets"), list)):
         raise UpdateError("GitHub returned an invalid public build release")
     name = artifact_name + ".zip"
@@ -608,7 +661,7 @@ def _read_zip_manifest(archive_path):
 def fetch_latest_build(repo_url, *, expected_project, target,
                        workflow_file="build-updates.yml", branch="main",
                        artifact_name="tab-companion-build", public_release=False,
-                       release_tag_prefix="tab-companion-build"):
+                       release_tag_prefix="tab-companion-build", channel=None):
     """Fetch the newest successful build package from a workflow artifact or public release.
 
     Public release assets do not require login. The artifact-API mode remains
@@ -630,11 +683,17 @@ def fetch_latest_build(repo_url, *, expected_project, target,
         raise UpdateError("Invalid public build release tag prefix")
 
     workflow_file = _effective_workflow_file(owner, repo, workflow_file)
-    run = _latest_successful_run(owner, repo, workflow_file, branch)
+    if public_release and channel is not None:
+        # X810 port feed: follow the stable or testing release, not merely
+        # the newest successful push run.
+        run = _run_for_channel_release(owner, repo, release_tag_prefix, channel, workflow_file, branch)
+    else:
+        run = _latest_successful_run(owner, repo, workflow_file, branch)
     cache = _cache_dir()
     if public_release:
         download_url, declared_size = _release_asset_for_run(
-            owner, repo, run["id"], artifact_name, release_tag_prefix, expected_project
+            owner, repo, run["id"], artifact_name, release_tag_prefix, expected_project,
+            allow_prerelease=channel == "testing",
         )
         archive_path = _download_public_bundle(download_url, declared_size,
                                                run_id=run["id"], artifact_name=artifact_name, cache=cache)
@@ -748,6 +807,15 @@ class UpdateConfig:
     def set(self, key, value):
         _github_repo(value)
         self.values[key] = value.rstrip("/")
+        self._write()
+
+    def set_channel(self, channel):
+        if channel not in CHANNELS:
+            raise UpdateError(f"Unknown update channel: {channel!r}")
+        self.values["x810_channel"] = channel
+        self._write()
+
+    def _write(self):
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         temp = self.path.with_suffix(".tmp")
         with temp.open("w", encoding="utf-8") as handle:

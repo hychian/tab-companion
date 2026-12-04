@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .updates import (
+    CHANNELS,
     MAX_API_RESPONSE_BYTES,
     UpdateError,
     _API_BASE,
@@ -22,6 +23,7 @@ from .updates import (
     _github_repo,
     _request,
     _https_url,
+    select_channel_release,
 )
 
 
@@ -257,14 +259,24 @@ def _asset_records(manifest: dict, release: dict, owner: str, repository: str) -
     return result
 
 
-def fetch_latest_x810_release(repository: str = DEFAULT_REPOSITORY) -> X810KernelRelease:
-    """Fetch the latest complete public release and validate its manifest."""
+def configured_channel(config=None) -> str:
+    """The update channel the X810 feeds follow: "stable" unless set to "testing"."""
+    from .updates import UpdateConfig
+
+    if config is None:
+        config = UpdateConfig()
+    value = config.values.get("x810_channel")
+    return value if value in CHANNELS else "stable"
+
+
+def fetch_latest_x810_release(repository: str = DEFAULT_REPOSITORY,
+                              channel: str = "stable") -> X810KernelRelease:
+    """Fetch the channel's complete public release and validate its manifest."""
     owner, repo = _safe_repo(repository)
-    url = f"{_API_BASE}/repos/{urllib.parse.quote(owner, safe='')}/{urllib.parse.quote(repo, safe='')}/releases/latest"
-    release = _api_json(url, label="latest X810 kernel release")
+    release = select_channel_release(owner, repo, RELEASE_TAG, channel, api_json=_api_json)
     if (not isinstance(release, dict) or release.get("draft") is not False
-            or release.get("prerelease") is not False):
-        raise UpdateError("GitHub did not return a published stable X810 release")
+            or (channel == "stable" and release.get("prerelease") is not False)):
+        raise UpdateError("GitHub did not return a published X810 release")
     tag = release.get("tag_name")
     if not isinstance(tag, str) or RELEASE_TAG.fullmatch(tag) is None:
         raise UpdateError("The latest release is not a complete x810-fedroid build")
