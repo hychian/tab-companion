@@ -79,6 +79,7 @@ def _run_package_channel(key: str, *, input_fn=input, output_fn=print):
         raise UpdateError("This system has no supported native package manager")
     target = host_target()
     config = UpdateConfig()
+    x810 = False
     if key == "app":
         project, repo = APP_PROJECT, config.get("app_repo", default_app_repo())
         workflow, branch = "build-updates.yml", "main"
@@ -96,10 +97,12 @@ def _run_package_channel(key: str, *, input_fn=input, output_fn=print):
         public = record.get("public_release") is True
         tag_prefix = record.get("release_tag_prefix", f"{project}-build")
         info_path = record.get("build_info_path", "/usr/share/tab-companion/port-build.json")
+        x810 = backend.has_port_update(record) and backend.has_kernel_update(target, record)
     build = fetch_latest_build(
         repo, expected_project=project, target=target, workflow_file=workflow,
         branch=branch, artifact_name=artifact, public_release=public,
         release_tag_prefix=tag_prefix,
+        channel=configured_channel(config) if key == "port" and x810 else None,
     )
     asset = build.asset
     if not asset_supported_by_manager(asset, manager):
@@ -113,6 +116,11 @@ def _run_package_channel(key: str, *, input_fn=input, output_fn=print):
         output_fn(f"Already running build #{build.run_number} ({build.head_sha[:12]}).")
         return
     if installed_run > build.run_id:
+        if x810:
+            output_fn(f"The installed support package is newer than this channel's build (#{build.run_number}). "
+                      "After a rollback or a switch to Stable, downgrade it manually with dnf; "
+                      "the kernel and boot images roll back from the kernel updater.")
+            return
         output_fn(f"Installed build is newer (run {installed_run}); refusing downgrade to #{build.run_number}.")
         return
     output_fn(f"{key.title()} update: build #{build.run_number}, {asset.name}, {asset.size} bytes")

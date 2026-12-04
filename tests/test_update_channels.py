@@ -177,5 +177,33 @@ class ChannelUiContractTests(unittest.TestCase):
             self.assertIn("fetch_latest_x810_release(configured_repository(), configured_channel())", text)
 
 
+class ReviewFixContractTests(unittest.TestCase):
+    src = Path(__file__).resolve().parents[1] / "src/tab_companion"
+
+    def test_tui_port_follows_channel(self):
+        tui = (self.src / "tui.py").read_text()
+        call = tui[tui.index("build = fetch_latest_build("):]
+        call = call[:call.index("\n    )")]
+        self.assertIn('channel=configured_channel(config) if key == "port" and x810 else None', call)
+        self.assertIn("x810 = backend.has_port_update(record) and backend.has_kernel_update(target, record)", tui)
+
+    def test_rollback_is_explained_not_hidden(self):
+        page = (self.src / "updates_page.py").read_text()
+        self.assertIn('_("The installed support package is newer than this channel\'s build.")', page)
+        self.assertIn("downgrade", page[page.index("newer than this channel"):][:600])
+        tui = (self.src / "tui.py").read_text()
+        self.assertIn("newer than this channel's build", tui)
+
+    def test_channel_change_resets_kernel_section(self):
+        page = (self.src / "updates_page.py").read_text()
+        handler = page[page.index("def _channel_changed"):]
+        self.assertIn("self.kernel_section.channel_changed()", handler[:handler.index("def _set_status")])
+        kernel = (self.src / "x810_kernel_update_page.py").read_text()
+        method = kernel[kernel.index("def channel_changed(self)"):]
+        method = method[:method.index("\n    def ")]
+        self.assertIn("self.release = None", method)
+        self.assertIn("self._refresh_apply()", method)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -51,6 +51,7 @@ class UpdatesPage(Adw.PreferencesPage):
         self.manager = self.backend.package_manager
         self.sources = {}
         self.x810_channel = False
+        self.kernel_section = None
         # Keep these secondary actions visually compact without shrinking
         # the surrounding preference rows or changing their labels.
         self._button_css = Gtk.CssProvider()
@@ -106,7 +107,8 @@ class UpdatesPage(Adw.PreferencesPage):
             )
         if has_x810_kernel_updater:
             from .x810_kernel_update_page import X810KernelUpdateSection
-            self.add(X810KernelUpdateSection(self.target))
+            self.kernel_section = X810KernelUpdateSection(self.target)
+            self.add(self.kernel_section)
         if not self.manager:
             self._set_status("app", _("No supported package manager was detected."))
 
@@ -190,6 +192,8 @@ class UpdatesPage(Adw.PreferencesPage):
             state["build"] = None
             state["install"].set_sensitive(False)
             self._set_status("port", _("Not checked"))
+        if self.kernel_section is not None:
+            self.kernel_section.channel_changed()
 
     def _set_status(self, key, message, detail=None, icon="software-update-available-symbolic"):
         state = self.sources.get(key)
@@ -261,6 +265,13 @@ class UpdatesPage(Adw.PreferencesPage):
             self._set_status(key, _("Up to date."),
                              _("Already running successful build #{number} ({commit}).").format(
                                  number=build.run_number, commit=build.head_sha[:8]), "emblem-ok-symbolic")
+            state["install"].set_sensitive(False)
+        elif comparison < 0 and key == "port" and self.x810_channel:
+            state["build"] = None
+            self._set_status(key, _("The installed support package is newer than this channel's build."),
+                             _("After a rollback or a switch to Stable, downgrade it manually with dnf to build #{latest}; "
+                               "kernel and boot images roll back from the section below.").format(
+                                 latest=build.run_number), "dialog-warning-symbolic")
             state["install"].set_sensitive(False)
         elif comparison < 0:
             state["build"] = None

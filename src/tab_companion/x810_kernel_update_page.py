@@ -148,6 +148,12 @@ class X810KernelUpdateSection(Adw.PreferencesGroup):
         finally:
             self._folder_dialog = None
 
+    def channel_changed(self):
+        """Forget a release fetched for the other channel before it can be applied."""
+        self.release = None
+        self._set_status(_("Not checked"), _("Check again to see this channel's build."))
+        self._refresh_apply()
+
     def _check(self, _button):
         if self._busy:
             return
